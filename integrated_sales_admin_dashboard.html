@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales & Admin Integrated Dashboard</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome for Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Apache ECharts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+    
+    <!-- Leaflet JS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        primary: '#2563eb',   // blue-600
+                        secondary: '#475569', // slate-600
+                        success: '#10b981',   // emerald-500
+                        danger: '#ef4444',    // red-500
+                        warning: '#f59e0b',   // amber-500
+                        ai: '#8b5cf6'         // violet-500
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .map-container { height: 350px; z-index: 1; border-radius: 0.75rem; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        /* Timeline Styles for Sales View */
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 11px;
+            top: 24px;
+            bottom: -24px;
+            width: 2px;
+            background-color: #e2e8f0;
+        }
+        .timeline-item:last-child::before { display: none; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased h-screen flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-20 md:w-64 bg-white border-r border-slate-200 flex flex-col justify-between hidden sm:flex transition-all duration-300">
+        <div>
+            <div class="h-16 flex items-center justify-center md:justify-start md:px-6 border-b border-slate-100">
+                <i class="fa-solid fa-chart-pie text-primary text-2xl"></i>
+                <span class="ml-3 font-bold text-xl hidden md:block tracking-tight text-slate-900">Nexus<span class="text-primary">BI</span></span>
+            </div>
+            <nav class="mt-6 flex flex-col gap-2 px-3">
+                <a href="#" class="flex items-center px-3 py-2.5 bg-primary/10 text-primary rounded-lg font-medium">
+                    <i class="fa-solid fa-border-all w-6 text-center"></i>
+                    <span class="ml-3 hidden md:block">Dashboard</span>
+                </a>
+                <a href="#" class="flex items-center px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-lg font-medium transition-colors">
+                    <i class="fa-solid fa-users w-6 text-center"></i>
+                    <span class="ml-3 hidden md:block">Tim Sales</span>
+                </a>
+                <a href="#" class="flex items-center px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-lg font-medium transition-colors">
+                    <i class="fa-solid fa-map-location-dot w-6 text-center"></i>
+                    <span class="ml-3 hidden md:block">Journey Plan</span>
+                </a>
+                <a href="#" class="flex items-center px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-lg font-medium transition-colors">
+                    <i class="fa-solid fa-boxes-stacked w-6 text-center"></i>
+                    <span class="ml-3 hidden md:block">Inventaris</span>
+                </a>
+            </nav>
+        </div>
+        <div class="p-4 border-t border-slate-200">
+            <div class="flex items-center justify-center md:justify-start">
+                <img src="https://ui-avatars.com/api/?name=Admin+User&background=0D8ABC&color=fff" alt="Profile" class="w-8 h-8 rounded-full">
+                <div class="ml-3 hidden md:block">
+                    <p class="text-sm font-semibold text-slate-900">Admin Pusat</p>
+                    <p class="text-xs text-slate-500">Superadmin</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="flex-1 flex flex-col h-full relative">
+        
+        <!-- Header -->
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 lg:px-8 z-10 glass-panel">
+            <div class="flex items-center gap-4">
+                <button class="sm:hidden text-slate-500 hover:text-slate-900">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+                <h1 class="text-lg md:text-xl font-semibold text-slate-800" id="header-title">Admin Command Center</h1>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <!-- Role Switcher -->
+                <div class="bg-slate-100 p-1 rounded-lg flex items-center shadow-inner text-sm font-medium">
+                    <button onclick="switchView('admin')" id="btn-admin" class="px-4 py-1.5 rounded-md bg-white shadow-sm text-slate-800 transition-all">Admin</button>
+                    <button onclick="switchView('sales')" id="btn-sales" class="px-4 py-1.5 rounded-md text-slate-500 hover:text-slate-800 transition-all">Sales</button>
+                </div>
+                
+                <div class="relative hidden sm:block">
+                    <i class="fa-regular fa-bell text-slate-500 text-xl hover:text-slate-800 cursor-pointer"></i>
+                    <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-danger rounded-full border-2 border-white"></span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Scrollable Area -->
+        <main class="flex-1 overflow-y-auto custom-scrollbar p-4 lg:p-8 w-full">
+            
+            <!-- ========================================== -->
+            <!-- ADMIN VIEW -->
+            <!-- ========================================== -->
+            <div id="admin-view" class="space-y-6 block max-w-7xl mx-auto">
+                
+                <!-- AI Suggestions Panel -->
+                <div class="bg-gradient-to-r from-violet-50 to-indigo-50 border border-violet-100 rounded-xl p-4 flex items-start gap-4 shadow-sm">
+                    <div class="bg-ai/10 p-2 rounded-lg text-ai mt-1">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-violet-900 mb-1">AI-Driven Insights</h3>
+                        <ul class="text-sm text-violet-700 space-y-1">
+                            <li><i class="fa-solid fa-triangle-exclamation text-warning mr-1"></i> <strong>Prediksi Stok:</strong> Stockist 'Maju Jaya' (Jaksel) diprediksi kehabisan Produk A dalam 3 hari berdasarkan tren penjualan saat ini.</li>
+                            <li><i class="fa-solid fa-arrow-trend-up text-success mr-1"></i> <strong>ROI Event:</strong> 'Promo Mid-Year' meningkatkan transaksi 35% di atas baseline. Estimasi ROI: 215%.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Row 1: KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- KPI 1 -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">Total Revenue</p>
+                                <h4 class="text-2xl font-bold text-slate-800 mt-1">Rp 124.5M</h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-primary">
+                                <i class="fa-solid fa-wallet"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span class="text-success font-semibold flex items-center"><i class="fa-solid fa-arrow-up text-xs mr-1"></i> 12.5%</span>
+                            <span class="text-slate-400 ml-2">vs bulan lalu</span>
+                        </div>
+                    </div>
+                    <!-- KPI 2 -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">Active Sales Reps</p>
+                                <h4 class="text-2xl font-bold text-slate-800 mt-1">142</h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-success">
+                                <i class="fa-solid fa-users-gear"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span class="text-success font-semibold flex items-center"><i class="fa-solid fa-arrow-up text-xs mr-1"></i> 3</span>
+                            <span class="text-slate-400 ml-2">reps baru aktif</span>
+                        </div>
+                    </div>
+                    <!-- KPI 3 -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">Journey Success Rate</p>
+                                <h4 class="text-2xl font-bold text-slate-800 mt-1">87.3%</h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center text-warning">
+                                <i class="fa-solid fa-route"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span class="text-danger font-semibold flex items-center"><i class="fa-solid fa-arrow-down text-xs mr-1"></i> 2.1%</span>
+                            <span class="text-slate-400 ml-2">deviasi rute naik</span>
+                        </div>
+                    </div>
+                    <!-- KPI 4 -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">Event Transaksi Aktif</p>
+                                <h4 class="text-2xl font-bold text-slate-800 mt-1">1,890</h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-violet-50 flex items-center justify-center text-ai">
+                                <i class="fa-solid fa-bullhorn"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span class="text-success font-semibold flex items-center"><i class="fa-solid fa-bolt text-xs mr-1"></i> Promo Mid-Year</span>
+                            <span class="text-slate-400 ml-2">sedang berjalan</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Charts & Map -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                    <!-- Chart: Tren Transaksi -->
+                    <div class="xl:col-span-2 bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-semibold text-slate-800">Tren Transaksi & Impact Event</h3>
+                            <select class="bg-slate-50 border border-slate-200 text-sm rounded-md px-2 py-1 outline-none">
+                                <option>Juli 2026</option>
+                                <option>Juni 2026</option>
+                            </select>
+                        </div>
+                        <div id="chart-sales-trend" class="w-full h-[300px]"></div>
+                        <p class="text-xs text-slate-400 mt-2 text-center">Area diarsir menunjukkan durasi 'Promo Mid-Year'</p>
+                    </div>
+                    
+                    <!-- Map: Geolocation Tracking -->
+                    <div class="xl:col-span-1 bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-semibold text-slate-800">Live Journey Tracking</h3>
+                            <span class="flex h-3 w-3 relative">
+                              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                              <span class="relative inline-flex rounded-full h-3 w-3 bg-success"></span>
+                            </span>
+                        </div>
+                        <div id="admin-map" class="map-container flex-1 bg-slate-100 w-full relative z-0"></div>
+                        <div class="mt-3 flex gap-4 justify-center text-xs text-slate-500">
+                            <span class="flex items-center"><div class="w-3 h-3 rounded-full bg-slate-400 mr-1"></div> Terencana</span>
+                            <span class="flex items-center"><div class="w-3 h-3 rounded-full bg-primary mr-1"></div> Aktual (Check-in)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Data Table & Distribution -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Table: Top Performers -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm overflow-hidden flex flex-col">
+                        <h3 class="font-semibold text-slate-800 mb-4">Top Performers (Sales & Stockist)</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left text-slate-500">
+                                <thead class="text-xs text-slate-700 uppercase bg-slate-50">
+                                    <tr>
+                                        <th scope="col" class="px-4 py-3 rounded-tl-lg">Nama / Entitas</th>
+                                        <th scope="col" class="px-4 py-3">Area</th>
+                                        <th scope="col" class="px-4 py-3">Performa</th>
+                                        <th scope="col" class="px-4 py-3 rounded-tr-lg">Kontribusi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-slate-100">
+                                        <td class="px-4 py-3 font-medium text-slate-900"><i class="fa-solid fa-user text-slate-400 mr-2"></i>Budi Santoso</td>
+                                        <td class="px-4 py-3">Jakarta Selatan</td>
+                                        <td class="px-4 py-3"><span class="bg-success/10 text-success px-2 py-1 rounded text-xs font-semibold">92 / 100</span></td>
+                                        <td class="px-4 py-3 font-medium">Rp 45.2M</td>
+                                    </tr>
+                                    <tr class="border-b border-slate-100">
+                                        <td class="px-4 py-3 font-medium text-slate-900"><i class="fa-solid fa-store text-primary mr-2"></i>Maju Jaya Abadi</td>
+                                        <td class="px-4 py-3">Jakarta Selatan</td>
+                                        <td class="px-4 py-3"><span class="bg-success/10 text-success px-2 py-1 rounded text-xs font-semibold">Aktif</span></td>
+                                        <td class="px-4 py-3 font-medium">Rp 38.0M</td>
+                                    </tr>
+                                    <tr class="border-b border-slate-100">
+                                        <td class="px-4 py-3 font-medium text-slate-900"><i class="fa-solid fa-store text-primary mr-2"></i>Sumber Rejeki</td>
+                                        <td class="px-4 py-3">Bandung</td>
+                                        <td class="px-4 py-3"><span class="bg-warning/10 text-warning px-2 py-1 rounded text-xs font-semibold">Menurun</span></td>
+                                        <td class="px-4 py-3 font-medium">Rp 12.1M</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Chart: Kontribusi Jaringan -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                        <h3 class="font-semibold text-slate-800 mb-4">Kontribusi Jaringan (Stockist vs Reseller)</h3>
+                        <div id="chart-distribution" class="w-full h-[250px]"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- SALES VIEW -->
+            <!-- ========================================== -->
+            <div id="sales-view" class="hidden space-y-6 max-w-2xl mx-auto pb-20">
+                
+                <!-- Sales Profile & Target -->
+                <div class="bg-primary rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+                    <div class="absolute top-0 right-0 opacity-10">
+                        <i class="fa-solid fa-chart-line text-9xl -mt-5 -mr-5"></i>
+                    </div>
+                    <div class="flex items-center gap-4 relative z-10">
+                        <img src="https://ui-avatars.com/api/?name=Budi+Santoso&background=ffffff&color=2563eb" alt="Profile" class="w-16 h-16 rounded-full border-2 border-white/50 shadow-md">
+                        <div>
+                            <h2 class="text-2xl font-bold">Halo, Budi!</h2>
+                            <p class="text-blue-100 text-sm"><i class="fa-solid fa-location-dot mr-1"></i> Area: Jakarta Selatan</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 relative z-10">
+                        <div class="flex justify-between text-sm mb-2 font-medium">
+                            <span>Target Harian</span>
+                            <span>Rp 1.5M / Rp 2.0M</span>
+                        </div>
+                        <div class="w-full bg-blue-900/40 rounded-full h-3 backdrop-blur-sm">
+                            <div class="bg-white h-3 rounded-full shadow-sm" style="width: 75%"></div>
+                        </div>
+                        <p class="text-xs text-blue-100 mt-2 text-right">75% Tercapai - Sedikit lagi!</p>
+                    </div>
+                </div>
+
+                <!-- Event Notification Bar -->
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-3 text-amber-800">
+                        <div class="bg-amber-100 p-2 rounded-lg"><i class="fa-solid fa-bullhorn text-warning"></i></div>
+                        <div>
+                            <p class="text-sm font-bold">Promo Mid-Year Sedang Berjalan</p>
+                            <p class="text-xs opacity-80">Tawarkan bundling Produk A ke Toko Berkah hari ini.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daily Journey Plan -->
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800 mb-4 px-1">Daily Journey Plan - 20 Jul 2026</h3>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                        
+                        <div class="relative">
+                            <!-- Node 1: Completed -->
+                            <div class="timeline-item relative pl-10 py-3">
+                                <div class="absolute left-0 top-4 w-6 h-6 rounded-full bg-success flex items-center justify-center border-4 border-white shadow-sm z-10">
+                                    <i class="fa-solid fa-check text-white text-[10px]"></i>
+                                </div>
+                                <div class="flex justify-between items-start mb-1">
+                                    <h4 class="font-bold text-slate-800">Toko Berkah (Reseller)</h4>
+                                    <span class="text-xs font-semibold text-success bg-success/10 px-2 py-1 rounded">Selesai 09:15</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mb-2"><i class="fa-solid fa-clock mr-1"></i> Rencana: 09:00</p>
+                                <div class="bg-slate-50 border border-slate-100 rounded-lg p-3 text-sm">
+                                    <p class="text-slate-700">Transaksi: Rp 1.500.000 (Produk A x50)</p>
+                                    <p class="text-xs text-slate-400 mt-1"><i class="fa-solid fa-location-arrow mr-1"></i> Deviasi: 5m (Akurat)</p>
+                                </div>
+                            </div>
+
+                            <!-- Node 2: In Progress -->
+                            <div class="timeline-item relative pl-10 py-3">
+                                <div class="absolute left-0 top-4 w-6 h-6 rounded-full bg-primary flex items-center justify-center border-4 border-white shadow-sm z-10">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                                    <i class="fa-solid fa-location-crosshairs text-white text-[10px] relative"></i>
+                                </div>
+                                <div class="flex justify-between items-start mb-1">
+                                    <h4 class="font-bold text-slate-800">Maju Jaya Abadi (Stockist)</h4>
+                                    <span class="text-xs font-semibold text-primary bg-primary/10 px-2 py-1 rounded">Saat Ini</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mb-3"><i class="fa-solid fa-clock mr-1"></i> Rencana: 11:00</p>
+                                <div class="flex gap-2">
+                                    <button class="flex-1 bg-primary hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-semibold shadow-sm transition-colors shadow-blue-500/30">
+                                        <i class="fa-solid fa-sign-in-alt mr-1"></i> Check-in
+                                    </button>
+                                    <button class="w-10 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-sm shadow-sm transition-colors flex items-center justify-center">
+                                        <i class="fa-solid fa-map"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Node 3: Planned -->
+                            <div class="timeline-item relative pl-10 py-3 opacity-60">
+                                <div class="absolute left-0 top-4 w-6 h-6 rounded-full bg-slate-300 flex items-center justify-center border-4 border-white z-10">
+                                </div>
+                                <div class="flex justify-between items-start mb-1">
+                                    <h4 class="font-bold text-slate-600">Warung Sinar (Reseller)</h4>
+                                    <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-1 rounded">Terencana</span>
+                                </div>
+                                <p class="text-xs text-slate-500"><i class="fa-solid fa-clock mr-1"></i> Rencana: 14:00</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Action FAB (Floating Action Button style inline) -->
+                <button class="w-full bg-white border-2 border-dashed border-slate-300 text-slate-600 hover:border-primary hover:text-primary py-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors">
+                    <i class="fa-solid fa-plus-circle text-lg"></i> Input Kunjungan Ad-Hoc Baru
+                </button>
+
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // Mock Data based on JSON Architecture
+        const mockData = {
+            salesTrend: {
+                dates: ['1 Jul', '3 Jul', '5 Jul', '7 Jul', '9 Jul', '11 Jul', '13 Jul', '15 Jul'],
+                baseline: [20, 22, 21, 24, 23, 25, 24, 26],
+                actual: [20, 25, 30, 45, 55, 60, 40, 35] // Spike due to event
+            },
+            distribution: [
+                { value: 65, name: 'Stockist A' },
+                { value: 35, name: 'Reseller Jaringan A' }
+            ]
+        };
+
+        // Initialize ECharts instances
+        let trendChart, distChart;
+        let adminMap;
+
+        function initCharts() {
+            // 1. Sales Trend Chart (Dual-axis Area Chart with Plot Band concept)
+            const trendDom = document.getElementById('chart-sales-trend');
+            if(trendDom) {
+                trendChart = echarts.init(trendDom);
+                const trendOption = {
+                    tooltip: { trigger: 'axis' },
+                    legend: { data: ['Baseline (Tanpa Event)', 'Actual Sales (Promo Mid-Year)'], bottom: 0 },
+                    grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+                    xAxis: { type: 'category', boundaryGap: false, data: mockData.salesTrend.dates },
+                    yAxis: { type: 'value', name: 'Juta Rp' },
+                    series: [
+                        {
+                            name: 'Baseline (Tanpa Event)',
+                            type: 'line',
+                            smooth: true,
+                            lineStyle: { type: 'dashed', color: '#94a3b8' },
+                            itemStyle: { color: '#94a3b8' },
+                            data: mockData.salesTrend.baseline
+                        },
+                        {
+                            name: 'Actual Sales (Promo Mid-Year)',
+                            type: 'line',
+                            smooth: true,
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(37, 99, 235, 0.5)' }, // Primary blue
+                                    { offset: 1, color: 'rgba(37, 99, 235, 0.05)' }
+                                ])
+                            },
+                            itemStyle: { color: '#2563eb' },
+                            data: mockData.salesTrend.actual,
+                            markArea: {
+                                itemStyle: { color: 'rgba(139, 92, 246, 0.1)' }, // AI Violet tint for Event duration
+                                data: [[{ name: 'Durasi Event', xAxis: '1 Jul' }, { xAxis: '15 Jul' }]]
+                            }
+                        }
+                    ]
+                };
+                trendChart.setOption(trendOption);
+            }
+
+            // 2. Distribution Chart (Donut Chart simulating Stockist vs Reseller impact)
+            const distDom = document.getElementById('chart-distribution');
+            if(distDom) {
+                distChart = echarts.init(distDom);
+                const distOption = {
+                    tooltip: { trigger: 'item' },
+                    legend: { top: '5%', left: 'center' },
+                    color: ['#2563eb', '#38bdf8', '#818cf8', '#e2e8f0'],
+                    series: [
+                        {
+                            name: 'Kontribusi Revenue',
+                            type: 'pie',
+                            radius: ['40%', '70%'],
+                            avoidLabelOverlap: false,
+                            itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+                            label: { show: false, position: 'center' },
+                            emphasis: { label: { show: true, fontSize: '14', fontWeight: 'bold' } },
+                            labelLine: { show: false },
+                            data: [
+                                { value: 38, name: 'Stockist Maju Jaya' },
+                                { value: 15, name: 'Reseller Toko Berkah' },
+                                { value: 12, name: 'Reseller Warung Sinar' },
+                                { value: 35, name: 'Lainnya' }
+                            ]
+                        }
+                    ]
+                };
+                distChart.setOption(distOption);
+            }
+        }
+
+        function initMap() {
+            if(!adminMap) {
+                // Initialize map centered at Jakarta Selatan
+                adminMap = L.map('admin-map').setView([-6.245000, 106.825000], 14);
+                
+                // Add OpenStreetMap tiles (free, no API key required)
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap'
+                }).addTo(adminMap);
+
+                // Define Custom Icons
+                const stockistIcon = L.divIcon({
+                    html: '<div class="w-8 h-8 bg-blue-600 rounded-full border-2 border-white flex items-center justify-center text-white shadow-md"><i class="fa-solid fa-building text-xs"></i></div>',
+                    className: '', iconSize: [32, 32], iconAnchor: [16, 16]
+                });
+                
+                const resellerIcon = L.divIcon({
+                    html: '<div class="w-6 h-6 bg-amber-500 rounded-full border-2 border-white flex items-center justify-center text-white shadow-md"><i class="fa-solid fa-store text-[10px]"></i></div>',
+                    className: '', iconSize: [24, 24], iconAnchor: [12, 12]
+                });
+
+                const checkinIcon = L.divIcon({
+                    html: '<div class="w-4 h-4 bg-success rounded-full border-2 border-white shadow-md"></div>',
+                    className: '', iconSize: [16, 16], iconAnchor: [8, 8]
+                });
+
+                // Add Markers based on JSON Coordinates
+                // STK-501
+                L.marker([-6.241586, 106.822276], {icon: stockistIcon}).addTo(adminMap).bindPopup('<b>Maju Jaya Abadi (Stockist)</b><br>Planned: 11:00');
+                // RSL-801
+                L.marker([-6.245000, 106.825000], {icon: resellerIcon}).addTo(adminMap).bindPopup('<b>Toko Berkah (Reseller)</b><br>Planned: 09:00');
+                
+                // Add Actual Check-in Point (Deviation)
+                L.marker([-6.245010, 106.824990], {icon: checkinIcon}).addTo(adminMap).bindPopup('<b>Budi Santoso Check-in</b><br>09:15 AM (Deviasi: 5m)');
+
+                // Draw Planned Route (Dashed gray)
+                const plannedRoute = [ [-6.245000, 106.825000], [-6.241586, 106.822276] ];
+                L.polyline(plannedRoute, {color: '#94a3b8', dashArray: '5, 5', weight: 3}).addTo(adminMap);
+                
+                // Draw Actual Route (Solid Blue)
+                const actualRoute = [ [-6.245010, 106.824990] ]; // Started here, not yet moved to next
+                L.polyline(actualRoute, {color: '#2563eb', weight: 4}).addTo(adminMap);
+            } else {
+                adminMap.invalidateSize();
+            }
+        }
+
+        function switchView(view) {
+            const adminView = document.getElementById('admin-view');
+            const salesView = document.getElementById('sales-view');
+            const btnAdmin = document.getElementById('btn-admin');
+            const btnSales = document.getElementById('btn-sales');
+            const headerTitle = document.getElementById('header-title');
+
+            if (view === 'admin') {
+                adminView.classList.remove('hidden');
+                salesView.classList.add('hidden');
+                headerTitle.textContent = "Admin Command Center";
+                
+                // Update button styles
+                btnAdmin.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
+                btnAdmin.classList.remove('text-slate-500', 'hover:text-slate-800');
+                btnSales.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
+                btnSales.classList.add('text-slate-500', 'hover:text-slate-800');
+
+                // Re-render map size because it was hidden
+                setTimeout(() => { if(adminMap) adminMap.invalidateSize(); }, 100);
+            } else {
+                adminView.classList.add('hidden');
+                salesView.classList.remove('hidden');
+                headerTitle.textContent = "My Workspace (Mobile)";
+                
+                // Update button styles
+                btnSales.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
+                btnSales.classList.remove('text-slate-500', 'hover:text-slate-800');
+                btnAdmin.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
+                btnAdmin.classList.add('text-slate-500', 'hover:text-slate-800');
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            initMap();
+        });
+
+        // Handle Window Resize for Charts
+        window.addEventListener('resize', () => {
+            if(trendChart) trendChart.resize();
+            if(distChart) distChart.resize();
+        });
+    </script>
+</body>
+</html>
